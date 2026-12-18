@@ -20,7 +20,9 @@
  */
 
 #include <common.h>
+#include <byte_stream.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -49,6 +51,9 @@ uint8_t ftxf_test_record_data1[ 208 ] = {
 	0x28, 0x00, 0x3c, 0x00, 0x46, 0x00, 0x6f, 0x00, 0x6e, 0x00, 0x74, 0x00, 0x43, 0x00, 0x61, 0x00,
 	0x63, 0x00, 0x68, 0x00, 0x65, 0x00, 0x2d, 0x00, 0x53, 0x00, 0x79, 0x00, 0x73, 0x00, 0x74, 0x00,
 	0x65, 0x00, 0x6d, 0x00, 0x2e, 0x00, 0x64, 0x00, 0x61, 0x00, 0x74, 0x00, 0x00, 0x00, 0x00, 0x00 };
+
+uint8_t ftxf_test_record_utf16_string_data[ 8 ] = {
+	't', 0x00, 'e', 0x00, 's', 0x00, 't', 0x00 };
 
 /* Tests the libftxf_record_initialize function
  * Returns 1 if successful or 0 if not
@@ -252,7 +257,27 @@ int ftxf_test_record_free(
      void )
 {
 	libcerror_error_t *error = NULL;
+	libftxf_record_t *record = NULL;
 	int result               = 0;
+
+	/* Test regular cases
+	 */
+	result = libftxf_record_free(
+	          &record,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "record",
+	 record );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
 
 	/* Test error cases
 	 */
@@ -291,9 +316,16 @@ on_error:
 int ftxf_test_internal_record_read_update_journal_entry_list_data(
      void )
 {
-	libcerror_error_t *error = NULL;
-	libftxf_record_t *record = NULL;
-	int result               = 0;
+	uint8_t record_data[ 256 ];
+
+	libcerror_error_t *error        = NULL;
+	libftxf_record_t *record        = NULL;
+	int result                      = 0;
+
+#if defined( HAVE_FTXF_TEST_MEMORY )
+	int number_of_malloc_fail_tests = 2;
+	int test_number                 = 0;
+#endif
 
 	/* Initialize test
 	 */
@@ -322,8 +354,6 @@ int ftxf_test_internal_record_read_update_journal_entry_list_data(
 	          208,
 	          &error );
 
-FTXF_TEST_FPRINT_ERROR( error );
-
 	FTXF_TEST_ASSERT_EQUAL_INT(
 	 "result",
 	 result,
@@ -337,6 +367,82 @@ FTXF_TEST_FPRINT_ERROR( error );
 	          (libftxf_internal_record_t *) record,
 	          ftxf_test_record_data1,
 	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test empty update journal entry list
+	 */
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     96 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 96 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 0 );
+
+	result = libftxf_internal_record_read_update_journal_entry_list_data(
+	          (libftxf_internal_record_t *) record,
+	          record_data,
+	          96,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test update journal entry list with trailing data
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     216 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     96 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     &( record_data[ 104 ] ),
+	     &( ftxf_test_record_data1[ 96 ] ),
+	     112 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 104 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 112 );
+
+	result = libftxf_internal_record_read_update_journal_entry_list_data(
+	          (libftxf_internal_record_t *) record,
+	          record_data,
+	          216,
 	          &error );
 
 	FTXF_TEST_ASSERT_EQUAL_INT(
@@ -424,6 +530,181 @@ FTXF_TEST_FPRINT_ERROR( error );
 	libcerror_error_free(
 	 &error );
 
+	/* Update journal entry list offset too small
+	 */
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     208 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 80 );
+
+	result = libftxf_internal_record_read_update_journal_entry_list_data(
+	          (libftxf_internal_record_t *) record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list offset exceeds record data size
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 256 );
+
+	result = libftxf_internal_record_read_update_journal_entry_list_data(
+	          (libftxf_internal_record_t *) record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list size out of bounds
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 96 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 100 );
+
+	result = libftxf_internal_record_read_update_journal_entry_list_data(
+	          (libftxf_internal_record_t *) record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Remaining entry data too small
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 96 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 4 );
+
+	result = libftxf_internal_record_read_update_journal_entry_list_data(
+	          (libftxf_internal_record_t *) record,
+	          record_data,
+	          100,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Invalid USN record in update journal entry list
+	 */
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     208 ) == NULL )
+	{
+		goto on_error;
+	}
+	record_data[ 108 ] = 0x00;
+
+	result = libftxf_internal_record_read_update_journal_entry_list_data(
+	          (libftxf_internal_record_t *) record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FTXF_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < number_of_malloc_fail_tests;
+	     test_number++ )
+	{
+		/* Test libftxf_internal_record_read_update_journal_entry_list_data with malloc failing
+		 */
+		ftxf_test_malloc_attempts_before_fail = test_number;
+
+		result = libftxf_internal_record_read_update_journal_entry_list_data(
+		          (libftxf_internal_record_t *) record,
+		          ftxf_test_record_data1,
+		          208,
+		          &error );
+
+		if( ftxf_test_malloc_attempts_before_fail != -1 )
+		{
+			ftxf_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			FTXF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FTXF_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_FTXF_TEST_MEMORY ) */
+
 	/* Clean up
 	 */
 	result = libftxf_record_free(
@@ -468,9 +749,16 @@ on_error:
 int ftxf_test_record_copy_from_byte_stream(
      void )
 {
-	libcerror_error_t *error         = NULL;
-	libftxf_record_t *record = NULL;
-	int result                       = 0;
+	uint8_t record_data[ 256 ];
+
+	libcerror_error_t *error        = NULL;
+	libftxf_record_t *record        = NULL;
+	int result                      = 0;
+
+#if defined( HAVE_FTXF_TEST_MEMORY )
+	int number_of_malloc_fail_tests = 2;
+	int test_number                 = 0;
+#endif
 
 	/* Initialize test
 	 */
@@ -525,6 +813,313 @@ int ftxf_test_record_copy_from_byte_stream(
 	 "error",
 	 error );
 
+	/* Test update journal entry list record with empty list
+	 */
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     96 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 96 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 96 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 0 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          96,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test update journal entry list record with trailing data
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     216 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     96 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     &( record_data[ 104 ] ),
+	     &( ftxf_test_record_data1[ 96 ] ),
+	     112 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 216 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 104 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 112 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          216,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test record type 0x0000
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     88 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0000 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 88 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          88,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test record type 0x0001 with empty name
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     96 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0001 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 96 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          96,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test record type 0x0002 with name
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     180 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0002 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 180 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 88 ] ),
+	 4 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 90 ] ),
+	 172 );
+
+	if( memory_copy(
+	     &( record_data[ 172 ] ),
+	     ftxf_test_record_utf16_string_data,
+	     8 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          180,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test record type 0x0007 with name
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     156 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0007 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 156 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 88 ] ),
+	 4 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 90 ] ),
+	 148 );
+
+	if( memory_copy(
+	     &( record_data[ 148 ] ),
+	     ftxf_test_record_utf16_string_data,
+	     8 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          156,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test record type 0x000b with name
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     112 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x000b );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 112 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 88 ] ),
+	 4 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 90 ] ),
+	 104 );
+
+	if( memory_copy(
+	     &( record_data[ 104 ] ),
+	     ftxf_test_record_utf16_string_data,
+	     8 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          112,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test record type 0x0015
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     96 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0015 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 96 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          96,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FTXF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
 	/* Test error cases
 	 */
 	result = libftxf_record_copy_from_byte_stream(
@@ -600,6 +1195,561 @@ int ftxf_test_record_copy_from_byte_stream(
 
 	libcerror_error_free(
 	 &error );
+
+	/* Record size smaller than record header
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     80 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 40 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          80,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Record size exceeds byte stream size
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 256 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          80,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list record too small
+	 */
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 LIBFTXF_RECORD_TYPE_UPDATE_JOURNAL_ENTRIES_LIST );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 80 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          80,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list offset too small
+	 */
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     208 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 80 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list offset exceeds record size
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 256 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list size out of bounds
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 96 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 100 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list remaining entry data too small
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 100 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 88 ] ),
+	 96 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 92 ] ),
+	 4 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          100,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Update journal entry list with invalid USN record
+	 */
+	if( memory_copy(
+	     record_data,
+	     ftxf_test_record_data1,
+	     208 ) == NULL )
+	{
+		goto on_error;
+	}
+	record_data[ 108 ] = 0x00;
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          208,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Record type 0x0000 data too small
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     84 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0000 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 84 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          84,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Record type 0x0001 data too small for name header
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     92 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0001 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 92 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          92,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Record type 0x0002 data too small for 24-byte block
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     112 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0002 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 112 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          112,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Record type 0x0002 data too small for 52-byte block
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     160 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0002 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 160 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          160,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Record type 0x0007 data too small for 52-byte block
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     140 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x0007 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 140 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          140,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Record type 0x000b data too small for 8-byte block
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     100 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x000b );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 100 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          100,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Name offset smaller than current byte stream offset
+	 */
+	if( memory_set(
+	     record_data,
+	     0,
+	     112 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 4 ] ),
+	 0x000b );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( record_data[ 64 ] ),
+	 112 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 88 ] ),
+	 4 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 90 ] ),
+	 96 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          112,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Name offset exceeds record size
+	 */
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 90 ] ),
+	 120 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          112,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Name size exceeds remaining record data
+	 */
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 88 ] ),
+	 8 );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( record_data[ 90 ] ),
+	 104 );
+
+	result = libftxf_record_copy_from_byte_stream(
+	          record,
+	          record_data,
+	          112,
+	          &error );
+
+	FTXF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FTXF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FTXF_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < number_of_malloc_fail_tests;
+	     test_number++ )
+	{
+		/* Test libftxf_record_copy_from_byte_stream with malloc failing
+		 */
+		ftxf_test_malloc_attempts_before_fail = test_number;
+
+		result = libftxf_record_copy_from_byte_stream(
+		          record,
+		          ftxf_test_record_data1,
+		          208,
+		          &error );
+
+		if( ftxf_test_malloc_attempts_before_fail != -1 )
+		{
+			ftxf_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			FTXF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FTXF_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_FTXF_TEST_MEMORY ) */
 
 	/* Clean up
 	 */

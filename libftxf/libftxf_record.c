@@ -98,7 +98,10 @@ int libftxf_record_initialize(
 		 "%s: unable to clear record.",
 		 function );
 
-		goto on_error;
+		memory_free(
+		 internal_record );
+
+		return( -1 );
 	}
 	*record = (libftxf_record_t *) internal_record;
 
@@ -263,7 +266,8 @@ int libftxf_internal_record_read_update_journal_entry_list_data(
 		libcnotify_printf(
 		 "\n" );
 	}
-#endif
+#endif /* defined( HAVE_DEBUG_OUTPUT ) */
+
 	if( ( (size_t) update_journal_entry_list_offset < record_data_offset )
 	 || ( (size_t) update_journal_entry_list_offset > record_data_size ) )
 	{
@@ -276,7 +280,7 @@ int libftxf_internal_record_read_update_journal_entry_list_data(
 
 		goto on_error;
 	}
-	if( ( (size_t) update_journal_entry_list_offset + (size_t) update_journal_entry_list_size ) < record_data_size )
+	if( (size_t) update_journal_entry_list_size != ( record_data_size - (size_t) update_journal_entry_list_offset ) )
 	{
 		libcerror_error_set(
 		 error,
@@ -305,8 +309,19 @@ int libftxf_internal_record_read_update_journal_entry_list_data(
 	}
 	while( record_data_offset < record_data_size )
 	{
-/* TODO print entry number */
+		/* TODO print entry number
+		 */
+		if( ( record_data_size - record_data_offset ) < 8 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid record data size value out of bounds.",
+			 function );
 
+			goto on_error;
+		}
 #if defined( HAVE_DEBUG_OUTPUT )
 		if( libcnotify_verbose != 0 )
 		{
@@ -317,11 +332,7 @@ int libftxf_internal_record_read_update_journal_entry_list_data(
 			 &( record_data[ record_data_offset ] ),
 			 8,
 			 0 );
-		}
-#endif
-#if defined( HAVE_DEBUG_OUTPUT )
-		if( libcnotify_verbose != 0 )
-		{
+
 			byte_stream_copy_to_uint64_little_endian(
 			 &( record_data[ record_data_offset ] ),
 			 value_64bit );
@@ -330,7 +341,8 @@ int libftxf_internal_record_read_update_journal_entry_list_data(
 			 function,
 			 value_64bit );
 		}
-#endif
+#endif /* defined( HAVE_DEBUG_OUTPUT ) */
+
 		record_data_offset += 8;
 
 		if( libfusn_record_initialize(
@@ -377,7 +389,8 @@ int libftxf_internal_record_read_update_journal_entry_list_data(
 		}
 		record_data_offset += (size_t) usn_record_size;
 
-/* TODO do something with USN records */
+		/* TODO do something with USN records
+		 */
 		if( libfusn_record_free(
 		     &usn_record,
 		     error ) != 1 )
@@ -414,11 +427,11 @@ int libftxf_record_copy_from_byte_stream(
      libcerror_error_t **error )
 {
 	libftxf_internal_record_t *internal_record = NULL;
-	static char *function                      = "libftxf_record_read";
+	static char *function                      = "libftxf_record_copy_from_byte_stream";
 	size_t byte_stream_offset                  = 0;
-	uint16_t record_type                       = 0;
+	uint32_t name_size                         = 0;
 	uint16_t name_offset                       = 0;
-	uint16_t name_size                         = 0;
+	uint16_t record_type                       = 0;
 
 #if defined( HAVE_DEBUG_OUTPUT )
 	uint64_t value_64bit                       = 0;
@@ -617,7 +630,8 @@ int libftxf_record_copy_from_byte_stream(
 		libcnotify_printf(
 		 "\n" );
 	}
-#endif
+#endif /* defined( HAVE_DEBUG_OUTPUT ) */
+
 	byte_stream_offset = sizeof( ftxf_record_header_t );
 
 	if( ( (size_t) internal_record->size < sizeof( ftxf_record_header_t ) )
@@ -655,7 +669,8 @@ int libftxf_record_copy_from_byte_stream(
 		default:
 			break;
 	}
-/* TODO refactor */
+	/* TODO refactor
+	 */
 	if( record_type == LIBFTXF_RECORD_TYPE_UPDATE_JOURNAL_ENTRIES_LIST )
 	{
 		return( 1 );
@@ -672,6 +687,17 @@ int libftxf_record_copy_from_byte_stream(
 		 0 );
 	}
 #endif
+	if( ( (size_t) internal_record->size - byte_stream_offset ) < 8 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: invalid record size value out of bounds.",
+		 function );
+
+		return( -1 );
+	}
 #if defined( HAVE_DEBUG_OUTPUT )
 	if( libcnotify_verbose != 0 )
 	{
@@ -688,6 +714,17 @@ int libftxf_record_copy_from_byte_stream(
 
 	if( record_type != 0x00 )
 	{
+		if( ( (size_t) internal_record->size - byte_stream_offset ) < 8 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid record size value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
 		byte_stream_copy_to_uint16_little_endian(
 		 &( byte_stream[ byte_stream_offset ] ),
 		 name_size );
@@ -696,7 +733,7 @@ int libftxf_record_copy_from_byte_stream(
 		if( libcnotify_verbose != 0 )
 		{
 			libcnotify_printf(
-			 "%s: name size\t\t\t\t\t\t: %" PRIu16 "\n",
+			 "%s: name size\t\t\t\t\t\t: %" PRIu32 "\n",
 			 function,
 			 name_size );
 		}
@@ -716,9 +753,13 @@ int libftxf_record_copy_from_byte_stream(
 			 "%s: name offset\t\t\t\t\t: 0x%04" PRIx16 "\n",
 			 function,
 			 name_offset );
+		}
+#endif
+		byte_stream_offset += 2;
 
-			byte_stream_offset += 2;
-
+#if defined( HAVE_DEBUG_OUTPUT )
+		if( libcnotify_verbose != 0 )
+		{
 			byte_stream_copy_to_uint32_little_endian(
 			 &( byte_stream[ byte_stream_offset ] ),
 			 value_32bit );
@@ -726,27 +767,48 @@ int libftxf_record_copy_from_byte_stream(
 			 "%s: unknown13\t\t\t\t\t\t: 0x%08" PRIx32 "\n",
 			 function,
 			 value_32bit );
-
-			byte_stream_offset += 4;
 		}
 #endif
+		byte_stream_offset += 4;
 	}
 	if( record_type == 0x02 )
 	{
+		if( ( (size_t) internal_record->size - byte_stream_offset ) < 24 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid record size value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
 #if defined( HAVE_DEBUG_OUTPUT )
 		if( libcnotify_verbose != 0 )
 		{
 			libcnotify_printf(
 			 "...\n\n" );
-
-/* TODO print debug */
-			byte_stream_offset += 24;
 		}
 #endif
+		/* TODO print debug
+		 */
+		byte_stream_offset += 24;
 	}
 	if( ( record_type == 0x02 )
 	 || ( record_type == 0x07 ) )
 	{
+		if( ( (size_t) internal_record->size - byte_stream_offset ) < 52 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid record size value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
 #if defined( HAVE_DEBUG_OUTPUT )
 		if( libcnotify_verbose != 0 )
 		{
@@ -768,12 +830,10 @@ int libftxf_record_copy_from_byte_stream(
 
 				return( -1 );
 			}
-			byte_stream_offset += 8;
-
 			if( libftxf_debug_print_filetime_value(
 			     function,
 			     "modification time\t\t\t\t\t",
-			     &( byte_stream[ byte_stream_offset ] ),
+			     &( byte_stream[ byte_stream_offset + 8 ] ),
 			     8,
 			     LIBFDATETIME_ENDIAN_LITTLE,
 			     LIBFDATETIME_STRING_FORMAT_TYPE_CTIME | LIBFDATETIME_STRING_FORMAT_FLAG_DATE_TIME_NANO_SECONDS,
@@ -788,12 +848,10 @@ int libftxf_record_copy_from_byte_stream(
 
 				return( -1 );
 			}
-			byte_stream_offset += 8;
-
 			if( libftxf_debug_print_filetime_value(
 			     function,
 			     "entry modification time\t\t\t\t",
-			     &( byte_stream[ byte_stream_offset ] ),
+			     &( byte_stream[ byte_stream_offset + 16 ] ),
 			     8,
 			     LIBFDATETIME_ENDIAN_LITTLE,
 			     LIBFDATETIME_STRING_FORMAT_TYPE_CTIME | LIBFDATETIME_STRING_FORMAT_FLAG_DATE_TIME_NANO_SECONDS,
@@ -808,12 +866,10 @@ int libftxf_record_copy_from_byte_stream(
 
 				return( -1 );
 			}
-			byte_stream_offset += 8;
-
 			if( libftxf_debug_print_filetime_value(
 			     function,
 			     "access time\t\t\t\t\t",
-			     &( byte_stream[ byte_stream_offset ] ),
+			     &( byte_stream[ byte_stream_offset + 24 ] ),
 			     8,
 			     LIBFDATETIME_ENDIAN_LITTLE,
 			     LIBFDATETIME_STRING_FORMAT_TYPE_CTIME | LIBFDATETIME_STRING_FORMAT_FLAG_DATE_TIME_NANO_SECONDS,
@@ -828,30 +884,24 @@ int libftxf_record_copy_from_byte_stream(
 
 				return( -1 );
 			}
-			byte_stream_offset += 8;
-
 			byte_stream_copy_to_uint64_little_endian(
-			 &( byte_stream[ byte_stream_offset ] ),
+			 &( byte_stream[ byte_stream_offset + 32 ] ),
 			 value_64bit );
 			libcnotify_printf(
 			 "%s: allocated file size\t\t\t\t: %" PRIu64 "\n",
 			 function,
 			 value_64bit );
 
-			byte_stream_offset += 8;
-
 			byte_stream_copy_to_uint64_little_endian(
-			 &( byte_stream[ byte_stream_offset ] ),
+			 &( byte_stream[ byte_stream_offset + 40 ] ),
 			 value_64bit );
 			libcnotify_printf(
 			 "%s: file size\t\t\t\t\t\t: %" PRIu64 "\n",
 			 function,
 			 value_64bit );
 
-			byte_stream_offset += 8;
-
 			byte_stream_copy_to_uint32_little_endian(
-			 &( byte_stream[ byte_stream_offset ] ),
+			 &( byte_stream[ byte_stream_offset + 48 ] ),
 			 value_32bit );
 			libcnotify_printf(
 			 "%s: file attribute flags\t\t\t\t: 0x%08" PRIx32 "\n",
@@ -862,15 +912,26 @@ int libftxf_record_copy_from_byte_stream(
 			libcnotify_printf(
 			 "\n" );
 
-			byte_stream_offset += 4;
-
 			libcnotify_printf(
 			 "...\n\n" );
 		}
 #endif /* defined( HAVE_DEBUG_OUTPUT ) */
+
+		byte_stream_offset += 52;
 	}
 	else if( record_type == 0x0b )
 	{
+		if( ( (size_t) internal_record->size - byte_stream_offset ) < 8 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid record size value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
 #if defined( HAVE_DEBUG_OUTPUT )
 		if( libcnotify_verbose != 0 )
 		{
@@ -881,10 +942,9 @@ int libftxf_record_copy_from_byte_stream(
 			 "%s: unknown14\t\t\t\t\t\t: 0x%08" PRIx64 "\n",
 			 function,
 			 value_64bit );
-
-			byte_stream_offset += 8;
 		}
 #endif
+		byte_stream_offset += 8;
 	}
 #if defined( HAVE_DEBUG_OUTPUT )
 	else if( libcnotify_verbose != 0 )
@@ -899,9 +959,29 @@ int libftxf_record_copy_from_byte_stream(
 	}
 	if( name_size > 0 )
 	{
-		/* TODO check if name size is within bounds */
-		/* TODO check if name offset is within bounds */
+		if( ( (size_t) name_offset < byte_stream_offset )
+		 || ( (size_t) name_offset > (size_t) internal_record->size ) )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid name offset value out of bounds.",
+			 function );
 
+			return( -1 );
+		}
+		if( (size_t) name_size > ( (size_t) internal_record->size - (size_t) name_offset ) )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid name size value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
 #if defined( HAVE_DEBUG_OUTPUT )
 		if( libcnotify_verbose != 0 )
 		{

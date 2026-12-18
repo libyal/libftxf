@@ -83,7 +83,7 @@ struct ftxf_record_header
 	 */
 	uint8_t unknown8[ 8 ];
 
-	/* THe record size
+	/* The record size
 	 * Consists of 4 bytes
 	 */
 	uint8_t record_size[ 4 ];

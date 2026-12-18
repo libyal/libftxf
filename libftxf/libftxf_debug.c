@@ -20,9 +20,10 @@
  */
 
 #include <common.h>
+#include <memory.h>
 #include <narrow_string.h>
-#include <types.h>
 #include <system_string.h>
+#include <types.h>
 #include <wide_string.h>
 
 #include "libftxf_debug.h"
@@ -224,9 +225,9 @@ int libftxf_debug_print_guid_value(
      uint32_t string_format_flags,
      libcerror_error_t **error )
 {
-        system_character_t guid_string[ 48 ];
+	char guid_string[ 48 ];
 
-        libfguid_identifier_t *guid = NULL;
+	libfguid_identifier_t *guid = NULL;
 	static char *function       = "libftxf_debug_print_guid_value";
 
 	if( libfguid_identifier_initialize(
@@ -333,18 +334,18 @@ int libftxf_debug_print_utf16_string_value(
 	}
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
 	result = libuna_utf16_string_size_from_utf16_stream(
-		  byte_stream,
-		  byte_stream_size,
-		  byte_order,
-		  &string_size,
-		  error );
+	          byte_stream,
+	          byte_stream_size,
+	          byte_order,
+	          &string_size,
+	          error );
 #else
 	result = libuna_utf8_string_size_from_utf16_stream(
-		  byte_stream,
-		  byte_stream_size,
-		  byte_order,
-		  &string_size,
-		  error );
+	          byte_stream,
+	          byte_stream_size,
+	          byte_order,
+	          &string_size,
+	          error );
 #endif
 	if( result != 1 )
 	{
@@ -357,8 +358,7 @@ int libftxf_debug_print_utf16_string_value(
 
 		goto on_error;
 	}
-	if( ( string_size > (size_t) SSIZE_MAX )
-	 || ( ( sizeof( system_character_t ) * string_size ) > (size_t) SSIZE_MAX ) )
+	if( string_size > ( (size_t) SSIZE_MAX / sizeof( system_character_t ) ) )
 	{
 		libcerror_error_set(
 		 error,
@@ -385,20 +385,20 @@ int libftxf_debug_print_utf16_string_value(
 	}
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
 	result = libuna_utf16_string_copy_from_utf16_stream(
-		  (libuna_utf16_character_t *) string,
-		  string_size,
-		  byte_stream,
-		  byte_stream_size,
-		  byte_order,
-		  error );
+	          (libuna_utf16_character_t *) string,
+	          string_size,
+	          byte_stream,
+	          byte_stream_size,
+	          byte_order,
+	          error );
 #else
 	result = libuna_utf8_string_copy_from_utf16_stream(
-		  (libuna_utf8_character_t *) string,
-		  string_size,
-		  byte_stream,
-		  byte_stream_size,
-		  byte_order,
-		  error );
+	          (libuna_utf8_character_t *) string,
+	          string_size,
+	          byte_stream,
+	          byte_stream_size,
+	          byte_order,
+	          error );
 #endif
 	if( result != 1 )
 	{
@@ -412,7 +412,7 @@ int libftxf_debug_print_utf16_string_value(
 		goto on_error;
 	}
 	libcnotify_printf(
-	 "%s: %s: %s\n",
+	 "%s: %s: %" PRIs_SYSTEM "\n",
 	 function_name,
 	 value_name,
 	 string );

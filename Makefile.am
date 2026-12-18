@@ -50,9 +50,9 @@ DISTCLEANFILES = \
 	config.log \
 	libftxf.pc \
 	libftxf.spec \
+	po/Makevars \
 	Makefile \
-	Makefile.in \
-	po/Makevars
+	Makefile.in
 
 pkgconfigdir = $(libdir)/pkgconfig
 

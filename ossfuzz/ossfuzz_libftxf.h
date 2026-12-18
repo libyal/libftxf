@@ -19,12 +19,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#if !defined( _OSSFUZZ_LIBFTFX_H )
-#define _OSSFUZZ_LIBFTFX_H
+#if !defined( _OSSFUZZ_LIBFTXF_H )
+#define _OSSFUZZ_LIBFTXF_H
 
 #include <common.h>
 
 #include <libftxf.h>
 
-#endif /* !defined( _OSSFUZZ_LIBFTFX_H ) */
+#endif /* !defined( _OSSFUZZ_LIBFTXF_H ) */
 

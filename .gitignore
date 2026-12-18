@@ -134,6 +134,7 @@ stamp-h[1-9]
 /tests/*.tmp
 /tests/atconfig
 /tests/atlocal
+/tests/ftxf_test_debug
 /tests/ftxf_test_error
 /tests/ftxf_test_record
 /tests/ftxf_test_support

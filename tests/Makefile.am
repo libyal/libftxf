@@ -16,9 +16,23 @@ check_AUTOTESTS = \
 	test_manpages
 
 check_PROGRAMS = \
+	ftxf_test_debug \
 	ftxf_test_error \
 	ftxf_test_record \
 	ftxf_test_support
+
+ftxf_test_debug_SOURCES = \
+	ftxf_test_debug.c \
+	ftxf_test_libcerror.h \
+	ftxf_test_libftxf.h \
+	ftxf_test_macros.h \
+	ftxf_test_memory.c ftxf_test_memory.h \
+	ftxf_test_unused.h
+
+ftxf_test_debug_LDADD = \
+	../libftxf/libftxf.la \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCERROR_LIBADD@
 
 ftxf_test_error_SOURCES = \
 	ftxf_test_error.c \

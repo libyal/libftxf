@@ -19,8 +19,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#if !defined( _LIBFSCLFS_LIBCNOTIFY_H )
-#define _LIBFSCLFS_LIBCNOTIFY_H
+#if !defined( _LIBFTXF_LIBCNOTIFY_H )
+#define _LIBFTXF_LIBCNOTIFY_H
 
 #include <common.h>
 
@@ -44,7 +44,7 @@
 
 #include <libcnotify.h>
 
-#endif
+#endif /* defined( HAVE_LOCAL_LIBCNOTIFY ) */
 
-#endif
+#endif /* !defined( _LIBFTXF_LIBCNOTIFY_H ) */
 

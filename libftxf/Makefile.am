@@ -16,8 +16,8 @@ libftxf_la_SOURCES = \
 	libftxf.c \
 	libftxf_debug.c libftxf_debug.h \
 	libftxf_definitions.h \
-	libftxf_extern.h \
 	libftxf_error.c libftxf_error.h \
+	libftxf_extern.h \
 	libftxf_libcerror.h \
 	libftxf_libcnotify.h \
 	libftxf_libfdatetime.h \
