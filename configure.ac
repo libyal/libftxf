@@ -2,7 +2,7 @@ AC_PREREQ([2.71])
 
 AC_INIT(
   [libftxf],
-  [20261218],
+  [20261225],
   [https://github.com/libyal/libftxf/issues])
 
 AC_CONFIG_SRCDIR(
